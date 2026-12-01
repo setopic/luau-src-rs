@@ -127,6 +127,7 @@ lua_State* luaE_newthread(lua_State* L)
     luaC_init(L, L1, LUA_TTHREAD);
 
     L1->global = L->global;
+    L1->objid = L->global->nextobjid++;
     L1->activememcat = L->activememcat; // inherit the active memory category
     stack_init(L1, L);                  // init stack
     L1->gt = L->gt;                     // share table of globals
@@ -204,6 +205,8 @@ lua_State* lua_newstate(lua_Alloc allocator, void* ud)
 
     L->global = g;
     g->mainthread = L;
+    g->nextobjid = 0;
+    L->objid = g->nextobjid++;
 
     g->frealloc = allocator;
     g->ud = ud;
