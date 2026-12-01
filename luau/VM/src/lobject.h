@@ -314,7 +314,12 @@ typedef struct Udata
 
     int len;
 
+    uint32_t objid; // creation number, used for hashing as a table key
+
     struct LuaTable* metatable;
+
+    // pads the header to 32 bytes on all platforms, so that `data` stays at a multiple of 16 after `objid` was added
+    char objidpadding[sizeof(void*) == 8 ? 8 : 16];
 
     // userdata is allocated right after the header
     // while the alignment is only 8 here, for sizes starting at 16 bytes, 16 byte alignment is provided
@@ -326,6 +331,7 @@ typedef struct LuauBuffer
     CommonHeader;
 
     unsigned int len;
+    uint32_t objid; // creation number, used for hashing as a table key
 
     alignas(8) char data[1];
 } Buffer;
@@ -464,6 +470,7 @@ typedef struct Closure
     uint8_t nupvalues;
     uint8_t stacksize;
     uint8_t preload;
+    uint32_t objid; // creation number, used for hashing as a table key
 
     GCObject* gclist;
     struct LuaTable* env;
@@ -546,6 +553,7 @@ typedef struct LuaTable
         int lastfree;  // any free position is before this position
         int aboundary; // negated 'boundary' of `array' array; iff aboundary < 0
     };
+    uint32_t objid; // creation number, used for hashing as a table key
 
     struct LuaTable* metatable;
     TValue* array;  // array part

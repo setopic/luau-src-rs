@@ -69,11 +69,8 @@ const LuaNode luaH_dummynode = {
 #define hashstr(t, str) hashpow2(t, (ALT_HASH_FUNCTION ? 0x87654321 : 0) ^ (str)->hash)
 #define hashboolean(t, p) hashpow2(t, (ALT_HASH_FUNCTION ? 0x87654321 : 0) ^ p)
 
-static LuaNode* hashpointer(const LuaTable* t, const void* p)
+static LuaNode* hashu32(const LuaTable* t, unsigned int h)
 {
-    // we discard the high 32-bit portion of the pointer on 64-bit platforms as it doesn't carry much entropy anyway
-    unsigned int h = unsigned(uintptr_t(p));
-
     // MurmurHash3 32-bit finalizer
     if (!ALT_HASH_FUNCTION)
     {
@@ -85,6 +82,33 @@ static LuaNode* hashpointer(const LuaTable* t, const void* p)
     }
 
     return hashpow2(t, h);
+}
+
+static LuaNode* hashpointer(const LuaTable* t, const void* p)
+{
+    // we discard the high 32-bit portion of the pointer on 64-bit platforms as it doesn't carry much entropy anyway
+    return hashu32(t, unsigned(uintptr_t(p)));
+}
+
+// Objects that can be table keys hash by their creation number, not by their address, so that
+// the order of `next` does not depend on where the allocator placed them.
+static LuaNode* hashgco(const LuaTable* t, GCObject* o)
+{
+    switch (o->gch.tt)
+    {
+    case LUA_TTABLE:
+        return hashu32(t, gco2h(o)->objid);
+    case LUA_TFUNCTION:
+        return hashu32(t, gco2cl(o)->objid);
+    case LUA_TUSERDATA:
+        return hashu32(t, gco2u(o)->objid);
+    case LUA_TBUFFER:
+        return hashu32(t, gco2buf(o)->objid);
+    case LUA_TTHREAD:
+        return hashu32(t, gco2th(o)->objid);
+    default:
+        return hashpointer(t, o);
+    }
 }
 
 static LuaNode* hashnum(const LuaTable* t, double n)
@@ -225,7 +249,7 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
     case LUA_TLIGHTUSERDATA:
         return hashpointer(t, pvalue(key));
     default:
-        return hashpointer(t, gcvalue(key));
+        return hashgco(t, gcvalue(key));
     }
 }
 
@@ -274,7 +298,7 @@ LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TSTRING>(const LuaTable* t, TSt
 template<>
 LUAU_FORCEINLINE LuaNode* mainpositiontagged<LUA_TGCO>(const LuaTable* t, GCObject* key)
 {
-    return hashpointer(t, key);
+    return hashgco(t, key);
 }
 
 // For static luaO_rawequalKey dispatch on a known tag (or GCO). Only used specializations are implemented
@@ -962,6 +986,7 @@ LuaTable* luaH_new(lua_State* L, int narray, int nhash)
 {
     LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
     luaC_init(L, t, LUA_TTABLE);
+    t->objid = L->global->nextobjid++;
     t->metatable = NULL;
     t->tmcache = cast_byte(~0);
     t->array = NULL;
@@ -1512,6 +1537,7 @@ LuaTable* luaH_clone(lua_State* L, LuaTable* tt)
 {
     LuaTable* t = luaM_newgco(L, LuaTable, sizeof(LuaTable), L->activememcat, LUA_TTABLE);
     luaC_init(L, t, LUA_TTABLE);
+    t->objid = L->global->nextobjid++;
     t->metatable = tt->metatable;
     t->tmcache = tt->tmcache;
     t->array = NULL;

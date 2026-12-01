@@ -191,6 +191,8 @@ typedef struct global_State
 {
     stringtable strt; // hash table for strings
 
+    uint32_t nextobjid; // next creation number for tables, functions, userdata, buffers and threads
+
     lua_Alloc frealloc;   // function to reallocate memory
     void* ud;             // auxiliary data to `frealloc'
 
@@ -318,6 +320,7 @@ struct lua_State
     LuaTable* finalizers; // optional table of all the callbacks to run when this thread completes (see coroutine.finally)
 
     void* userdata;
+    uint32_t objid; // creation number, used for hashing as a table key
 };
 // clang-format on
 

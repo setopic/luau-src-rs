@@ -18,6 +18,7 @@ Buffer* luaB_newbuffer(lua_State* L, size_t s)
                                                          : luaM_newgco(L, Buffer, sizebuffer(s), L->activememcat, LUA_TBUFFER);
 
     luaC_init(L, b, LUA_TBUFFER);
+    b->objid = L->global->nextobjid++;
     b->len = unsigned(s);
     memset(b->data, 0, b->len);
     return b;
